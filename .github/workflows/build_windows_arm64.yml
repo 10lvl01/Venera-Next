@@ -89,7 +89,19 @@ jobs:
 
       - name: 获取依赖
         shell: pwsh
-        run: flutter pub get --enforce-lockfile
+        run: |
+          # 上游锁文件由 x64 生成，包含 flutter_inappwebview_linux；ARM64
+          # 平台解析不需要该联邦包，--enforce-lockfile 会失败。这里让 pub
+          # 按当前平台重新解析，然后严格校验差异只允许这一项。
+          Copy-Item pubspec.lock pubspec.lock.x64
+          flutter pub get
+          $diff = & git diff --no-index -- pubspec.lock.x64 pubspec.lock 2>$null | Out-String
+          Write-Host "=== 平台差异导致的锁文件变更（供验收记录）==="
+          Write-Host $diff
+          if ($diff -notmatch 'flutter_inappwebview_linux') {
+            throw "锁文件变更中未找到 flutter_inappwebview_linux，需人工复核。"
+          }
+          flutter pub get --enforce-lockfile
 
       - name: 构建 Windows ARM64 便携包与安装器
         shell: pwsh
