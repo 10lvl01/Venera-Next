@@ -24,15 +24,20 @@ def sha256(path: Path) -> str:
 
 def remote_assets(repo: str, tag: str) -> dict[str, dict]:
     rc, out, _ = gh(
-        ["api", f"repos/{repo}/releases/tags/{tag}/assets", "--jq",
-         '.[] | {name: .name, size: .size, digest: .digest}']
+        ["api", f"repos/{repo}/releases/tags/{tag}", "--jq",
+         '.assets[] | {name: .name, size: .size, digest: .digest}']
     )
     if rc != 0:
         return {}
-    try:
-        items = json.loads(out or "[]")
-    except json.JSONDecodeError:
-        return {}
+    items = []
+    for line in out.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            items.append(json.loads(line))
+        except json.JSONDecodeError:
+            return {}
     return {item["name"]: item for item in items}
 
 
