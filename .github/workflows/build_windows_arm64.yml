@@ -1,0 +1,114 @@
+name: 构建 Windows ARM64
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: build-windows-arm64-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  Build_Windows_ARM64:
+    name: 构建 Windows ARM64 便携包与安装器
+    runs-on: windows-11-arm
+    timeout-minutes: 60
+    env:
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.longpaths
+      GIT_CONFIG_VALUE_0: 'true'
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: 确认 runner 为 ARM64
+        shell: pwsh
+        run: |
+          Write-Host "PROCESSOR_ARCHITECTURE=$env:PROCESSOR_ARCHITECTURE"
+          if ($env:PROCESSOR_ARCHITECTURE -ne 'ARM64') {
+            throw "期望 ARM64 runner，实际 PROCESSOR_ARCHITECTURE=$env:PROCESSOR_ARCHITECTURE"
+          }
+
+      - name: 安装 Inno Setup
+        shell: pwsh
+        run: choco install innosetup --version=6.7.1 --no-progress -y
+
+      # 3.44.0 是第一个发布 Windows ARM64 Dart/引擎的稳定版。官方 Windows
+      # SDK 包默认仍带 x64 Dart，需要在 ARM64 PowerShell 中移除 stamp 后
+      # 让 update_dart_sdk.ps1 重新拉取 ARM64 版本。
+      - name: 安装 Flutter 3.44.0
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: pubspec.yaml
+          # 官方 releases_windows.json 中 3.44.0 只有 dart_sdk_arch=x64；
+          # 若取默认 runner.arch=ARM64，flutter-action 会因找不到匹配版本退出。
+          # 先装 x64 SDK，下一步删除 stamp 让 update_dart_sdk.ps1 按宿主
+          # PROCESSOR_ARCHITECTURE=ARM64 重新拉取 ARM64 Dart 与引擎产物。
+          architecture: x64
+          cache: false
+
+      - name: 切换 Dart SDK 与引擎到 ARM64
+        shell: pwsh
+        run: |
+          $stamp = Join-Path $env:FLUTTER_ROOT 'bin\cache\engine-dart-sdk.stamp'
+          if (Test-Path $stamp) { Remove-Item $stamp -Force }
+          $dartVersion = & dart --version 2>&1 | Out-String
+          Write-Host $dartVersion
+          if ($dartVersion -notmatch 'windows_arm64') {
+            throw "Dart 未切换为 ARM64：$dartVersion"
+          }
+          flutter precache --windows
+      - name: 校验 Flutter 工具链架构
+        shell: pwsh
+        run: |
+          flutter --version
+          dart --version
+          Get-ChildItem (Join-Path $env:FLUTTER_ROOT 'bin\cache\artifacts\engine') -Directory | Select-Object -ExpandProperty Name
+
+      - name: 获取依赖
+        shell: pwsh
+        run: flutter pub get --enforce-lockfile
+
+      - name: 构建 Windows ARM64 便携包与安装器
+        shell: pwsh
+        run: python windows/build.py --arch arm64
+
+      - name: 校验 ARM64 构建产物
+        shell: pwsh
+        run: |
+          $zip = @(Get-ChildItem -Path build/windows -File -Filter 'VeneraNext-*-windows-arm64.zip')
+          $installer = @(Get-ChildItem -Path build/windows -File -Filter 'VeneraNext-*-windows-arm64-installer.exe')
+          if ($zip.Count -ne 1) { throw "应当恰好生成一个 ARM64 zip，实际为 $($zip.Count)。" }
+          if ($installer.Count -ne 1) { throw "应当恰好生成一个 ARM64 安装包，实际为 $($installer.Count)。" }
+          $zip + $installer | ForEach-Object { "$($_.Name) $($_.Length) bytes" }
+
+          # ARM64 PE 的 Machine 字段为 0xAA64。校验 zip 内主程序确为 ARM64。
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($zip[0].FullName)
+          try {
+            $exeEntry = @($archive.Entries | Where-Object { $_.FullName -like '*/VeneraNext.exe' })
+            if ($exeEntry.Count -ne 1) { throw "zip 内应恰好有一个 VeneraNext.exe，实际为 $($exeEntry.Count)。" }
+            $stream = $exeEntry[0].Open()
+            try {
+              $buffer = New-Object byte[] 512
+              $read = $stream.Read($buffer, 0, $buffer.Length)
+              if ($read -lt 64 -or $buffer[0] -ne 0x4D -or $buffer[1] -ne 0x5A) { throw 'VeneraNext.exe 不是有效 PE 文件。' }
+              $peOffset = [BitConverter]::ToInt32($buffer, 0x3C)
+              if ($peOffset -le 0 -or $peOffset -ge $read - 6) { throw 'VeneraNext.exe PE 头偏移无效。' }
+              $machine = [BitConverter]::ToUInt16($buffer, $peOffset + 4)
+              if ($machine -ne 0xAA64) { throw ("VeneraNext.exe 不是 ARM64，Machine=0x{0:X4}" -f $machine) }
+              Write-Host ("VeneraNext.exe Machine=0x{0:X4} (ARM64)" -f $machine)
+            } finally { $stream.Dispose() }
+          } finally { $archive.Dispose() }
+
+      - name: 上传 Windows ARM64 产物
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows_arm64_build
+          path: |
+            build/windows/VeneraNext-*-windows-arm64.zip
+            build/windows/VeneraNext-*-windows-arm64-installer.exe
+          if-no-files-found: error
+          retention-days: 30
