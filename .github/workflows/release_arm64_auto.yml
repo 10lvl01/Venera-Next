@@ -1,0 +1,186 @@
+name: 自动发布 Windows ARM64
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      upstream_ref:
+        description: 上游 tag 或分支；留空使用上游最新 release tag
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: auto-release-arm64
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: CyrilPeng/venera-next
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      should_build: ${{ steps.meta.outputs.should_build }}
+      ref: ${{ steps.meta.outputs.ref }}
+      sha: ${{ steps.meta.outputs.sha }}
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+      branch: ${{ steps.meta.outputs.branch }}
+    steps:
+      - name: 解析上游变更并去重
+        id: meta
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REF_INPUT: ${{ github.event.inputs.upstream_ref || '' }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ -z "$REF_INPUT" ]; then
+            REF=$(gh api repos/$UPSTREAM/releases/latest --jq .tag_name)
+          else
+            REF="$REF_INPUT"
+          fi
+          SHA=$(gh api repos/$UPSTREAM/commits/$REF --jq .sha)
+          CONTENT=$(gh api "repos/$UPSTREAM/contents/release.json?ref=$REF" --jq .content)
+          VERSION=$(printf '%s' "$CONTENT" | base64 -d | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')
+          if [[ "$REF" == v* ]]; then
+            TAG="${REF}-arm64-ai"
+          else
+            TAG="v${VERSION}-arm64-ai-g${SHA:0:7}"
+          fi
+          BRANCH="auto/${TAG}"
+          if gh api repos/$REPO/git/ref/tags/$TAG >/dev/null 2>&1; then
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+          echo "上游 $REF @ $SHA -> $TAG (build=$(gh api repos/$REPO/git/ref/tags/$TAG >/dev/null 2>&1 && echo skip || echo queued))"
+
+  build_and_release:
+    needs: detect
+    if: needs.detect.outputs.should_build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      REF: ${{ needs.detect.outputs.ref }}
+      SHA: ${{ needs.detect.outputs.sha }}
+      VERSION: ${{ needs.detect.outputs.version }}
+      TAG: ${{ needs.detect.outputs.tag }}
+      BRANCH: ${{ needs.detect.outputs.branch }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          path: fork
+          fetch-depth: 0
+
+      - name: 准备派生分支
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/arm64-assets"
+          cp fork/.github/arm64/* "$RUNNER_TEMP/arm64-assets/"
+          cd fork
+          git checkout -B "$BRANCH" origin/main
+          git rm -r -f . >/dev/null
+          curl -fsSL "https://github.com/$UPSTREAM/archive/$SHA.tar.gz" | tar xz --strip-components=1 -C .
+          mkdir -p .github/arm64
+          cp "$RUNNER_TEMP/arm64-assets/"* .github/arm64/
+          python3 .github/arm64/apply_arm64_patch.py --root . --workflow-template .github/arm64/build_windows_arm64.template.yml
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "build(windows-arm64): AI 自动应用 ARM64 补丁 ($TAG)"
+          git push -f origin "$BRANCH"
+          echo "HEAD_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: 触发 ARM64 构建
+        shell: bash
+        run: gh workflow run build_windows_arm64.yml --repo "$REPO" --ref "$BRANCH"
+
+      - name: 等待构建完成
+        shell: bash
+        run: |
+          set -euo pipefail
+          FOUND=""
+          for i in $(seq 1 150); do
+            JSON=$(gh api "repos/$REPO/actions/runs?branch=$BRANCH&event=workflow_dispatch&per_page=1" --jq '.workflow_runs[0] | {id, status, conclusion, html_url}' 2>/dev/null || true)
+            if [ -n "$JSON" ]; then
+              CONCLUSION=$(printf '%s' "$JSON" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("conclusion") or "")')
+              if [ -n "$CONCLUSION" ]; then FOUND="$JSON"; break; fi
+            fi
+            sleep 30
+          done
+          test -n "$FOUND"
+          printf '%s' "$FOUND" > "$RUNNER_TEMP/build-run.json"
+          CONCLUSION=$(python3 -c 'import json;print(json.load(open("'$RUNNER_TEMP'/build-run.json"))["conclusion"])')
+          RUN_ID=$(python3 -c 'import json;print(json.load(open("'$RUNNER_TEMP'/build-run.json"))["id"])')
+          echo "RUN_ID=$RUN_ID" >> "$GITHUB_ENV"
+          python3 -c 'import json;print(json.load(open("'$RUNNER_TEMP'/build-run.json"))["html_url"])' > "$RUNNER_TEMP/run-url.txt"
+          echo "构建结论=$CONCLUSION run=$RUN_ID"
+          test "$CONCLUSION" = "success"
+
+      - name: 下载并校验产物
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf artifacts && mkdir artifacts
+          gh run download "$RUN_ID" --repo "$REPO" -n windows_arm64_build --dir artifacts
+          test "$(find artifacts -name '*-windows-arm64.zip' | wc -l)" -eq 1
+          test "$(find artifacts -name '*-windows-arm64-installer.exe' | wc -l)" -eq 1
+          python3 - <<'PY'
+          import struct, zipfile
+          from pathlib import Path
+          z = next(Path('artifacts').rglob('*-windows-arm64.zip'))
+          with zipfile.ZipFile(z) as arc:
+              name = next(n for n in arc.namelist() if n.lower().endswith('veneranext.exe'))
+              data = arc.read(name)
+          off = struct.unpack_from('<I', data, 0x3C)[0]
+          machine = struct.unpack_from('<H', data, off + 4)[0]
+          assert machine == 0xAA64, f'unexpected PE machine 0x{machine:04X}'
+          print('PE Machine=0xAA64 verified')
+          PY
+
+      - name: 生成发布说明
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASSETS=()
+          while IFS= read -r f; do
+            name=$(basename "$f")
+            size=$(stat -c%s "$f")
+            sha=$(sha256sum "$f" | cut -d' ' -f1)
+            ASSETS+=(--asset "$name:$sha:$size")
+          done < <(find artifacts -type f \( -name '*-windows-arm64.zip' -o -name '*-windows-arm64-installer.exe' \))
+          python3 fork/.github/arm64/release_notes.py \
+            --version "$VERSION" --tag "$TAG" --upstream-ref "$REF" --upstream-sha "$SHA" \
+            --base-sha "$SHA" --head-sha "$HEAD_SHA" \
+            --run-id "$RUN_ID" --run-url "$(cat "$RUNNER_TEMP/run-url.txt")" \
+            "${ASSETS[@]}" --output notes.md
+
+      - name: 创建 Release（幂等）
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASSETS=()
+          while IFS= read -r f; do ASSETS+=("$f"); done < <(find artifacts -type f \( -name '*-windows-arm64.zip' -o -name '*-windows-arm64-installer.exe' \))
+          python3 fork/.github/arm64/publish_release.py \
+            --repo "$REPO" --tag "$TAG" \
+            --title "VeneraNext $VERSION Windows ARM64（由 AI 修改）" \
+            --notes-file notes.md --target "$HEAD_SHA" "${ASSETS[@]}"
+
+      - name: 失败提示
+        if: failure()
+        shell: bash
+        run: echo "自动发布失败；派生分支 $BRANCH 及对应构建记录已保留供排查。"
