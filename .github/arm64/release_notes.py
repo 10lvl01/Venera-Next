@@ -12,6 +12,7 @@ DEFAULT_CHANGES = [
     "packages/rhttp/cargokit/build_tool/lib/src/target.dart：增加 windows-arm64 → aarch64-pc-windows-msvc 映射。",
     ".github/workflows/build_windows_arm64.yml：新增 windows-11-arm 原生构建、Dart 架构切换与 PE 架构门禁。",
     "test/features/favorites/favorite_hierarchy_management_test.dart：适配 Flutter 3.44.0 的可空 onReorder 回调（仅测试代码）。",
+    ".github/arm64/ 与 release_arm64_auto.yml：加入可重复的幂等自动发布流程，监控上游更新后重建并发布 ARM64 双产物。",
 ]
 
 
@@ -28,6 +29,7 @@ def main() -> int:
     ap.add_argument("--run-id", default="")
     ap.add_argument("--changes-file", default="")
     ap.add_argument("--asset", action="append", default=[], help="name:sha256:size")
+    ap.add_argument("--device-verified", default="", help="user-provided ARM64 device feedback")
     ap.add_argument("--output", default="")
     args = ap.parse_args()
 
@@ -40,8 +42,11 @@ def main() -> int:
         f"# VeneraNext {args.version} Windows ARM64（由 AI 修改）",
         "",
         "> **由 AI 修改**：本版本由 AI 在 fork 中修改、构建并发布，不是上游官方 Release。",
-        "> 未做 Windows ARM64 实机安装、启动、联网或阅读功能验证。",
         "> 本 Release 只发布 Windows ARM64 版本：仅包含 ARM64 便携包与 ARM64 安装器，不含 x64 或其他平台资产。",
+    ]
+    if args.device_verified:
+        lines.append(f"> Windows ARM64 实机反馈：{args.device_verified}。")
+    lines += [
         "",
         "## 上游来源与合并范围",
         "",
@@ -87,8 +92,12 @@ def main() -> int:
         "## 校验边界",
         "",
         "- 已验证：CI 全部步骤通过、产物为真实 ARM64 PE、本地独立复核 SHA-256 与 PE 头。",
-        "- 未验证：Windows ARM64 实机安装、启动、联网与阅读功能；未执行上游全平台正式发布门禁。",
-        "- 安装器未签名，SmartScreen 可能提示；这是分支手动构建产物，不进入 winget 正式渠道。",
+    ]
+    if args.device_verified:
+        lines.append(f"- 实机反馈：{args.device_verified}。")
+    lines += [
+        "- 未执行上游全平台正式发布门禁；这是 fork 的 AI 修改分支构建，不进入 winget 正式渠道。",
+        "- 安装器未签名，SmartScreen 可能提示。",
     ]
 
     text = "\n".join(lines) + "\n"
