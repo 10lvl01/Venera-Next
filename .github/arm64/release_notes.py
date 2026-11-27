@@ -12,6 +12,7 @@ DEFAULT_CHANGES = [
     "packages/rhttp/cargokit/build_tool/lib/src/target.dart：增加 windows-arm64 → aarch64-pc-windows-msvc 映射。",
     ".github/workflows/build_windows_arm64.yml：新增 windows-11-arm 原生构建、Dart 架构切换与 PE 架构门禁。",
     "test/features/favorites/favorite_hierarchy_management_test.dart：适配 Flutter 3.44.0 的可空 onReorder 回调（仅测试代码）。",
+    ".github/arm64/ 与 release_arm64_auto.yml：加入可重复的幂等自动发布流程，监控上游更新后重建并发布 ARM64 双产物。",
 ]
 
 
