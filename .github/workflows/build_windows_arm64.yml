@@ -52,9 +52,29 @@ jobs:
       - name: 切换 Dart SDK 与引擎到 ARM64
         shell: pwsh
         run: |
-          $stamp = Join-Path $env:FLUTTER_ROOT 'bin\cache\engine-dart-sdk.stamp'
-          if (Test-Path $stamp) { Remove-Item $stamp -Force }
-          $dartVersion = & dart --version 2>&1 | Out-String
+          $flutterRoot = $env:FLUTTER_ROOT
+          $cacheDir = Join-Path $flutterRoot 'bin\cache'
+          $engineStamp = Join-Path $cacheDir 'engine-dart-sdk.stamp'
+          Write-Host "FLUTTER_ROOT=$flutterRoot"
+          Write-Host "PROCESSOR_ARCHITECTURE=$env:PROCESSOR_ARCHITECTURE"
+          Write-Host "engine.stamp=$(Get-Content (Join-Path $cacheDir 'engine.stamp'))"
+
+          # dart-sdk/bin 也在 PATH 中，直接运行 `dart` 会绕过 flutter.bat 的
+          # stamp 检查。这里显式调用官方脚本，按 PROCESSOR_ARCHITECTURE=ARM64
+          # 下载 ARM64 Dart SDK（脚本会先把现有 x64 SDK 改名保留）。
+          if (Test-Path $engineStamp) { Remove-Item $engineStamp -Force }
+          & (Join-Path $flutterRoot 'bin\internal\update_dart_sdk.ps1')
+          if ($LASTEXITCODE -ne 0) { throw "update_dart_sdk.ps1 失败，退出码 $LASTEXITCODE" }
+
+          # 强制用新 Dart 重新编译 flutter_tools snapshot。
+          $snapshot = Join-Path $cacheDir 'flutter_tools.snapshot'
+          $toolsStamp = Join-Path $cacheDir 'flutter_tools.stamp'
+          if (Test-Path $snapshot) { Remove-Item $snapshot -Force }
+          if (Test-Path $toolsStamp) { Remove-Item $toolsStamp -Force }
+
+          $dartExe = Join-Path $cacheDir 'dart-sdk\bin\dart.exe'
+          if (-not (Test-Path $dartExe)) { throw "未找到 $dartExe" }
+          $dartVersion = & $dartExe --version 2>&1 | Out-String
           Write-Host $dartVersion
           if ($dartVersion -notmatch 'windows_arm64') {
             throw "Dart 未切换为 ARM64：$dartVersion"
