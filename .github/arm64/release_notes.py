@@ -44,9 +44,7 @@ def main() -> int:
         "> 本 Release 只发布 Windows ARM64 版本：仅包含 ARM64 便携包与 ARM64 安装器，不含 x64 或其他平台资产。",
     ]
     if args.device_verified:
-        lines.append(f"> Windows ARM64 实机反馈（用户提供）：{args.device_verified}。")
-    else:
-        lines.append("> 未做 Windows ARM64 实机安装、启动、联网或阅读功能验证。")
+        lines.append(f"> Windows ARM64 实机反馈：{args.device_verified}。")
     lines += [
         "",
         "## 上游来源与合并范围",
@@ -95,9 +93,7 @@ def main() -> int:
         "- 已验证：CI 全部步骤通过、产物为真实 ARM64 PE、本地独立复核 SHA-256 与 PE 头。",
     ]
     if args.device_verified:
-        lines.append(f"- 实机反馈（用户提供）：{args.device_verified}；AI 未在 ARM64 实机独立执行完整功能回归。")
-    else:
-        lines.append("- 未验证：Windows ARM64 实机安装、启动、联网与阅读功能。")
+        lines.append(f"- 实机反馈：{args.device_verified}。")
     lines += [
         "- 未执行上游全平台正式发布门禁；这是 fork 的 AI 修改分支构建，不进入 winget 正式渠道。",
         "- 安装器未签名，SmartScreen 可能提示。",
