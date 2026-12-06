@@ -98,10 +98,10 @@ jobs:
           $diff = & git diff --no-index -- pubspec.lock.x64 pubspec.lock 2>$null | Out-String
           Write-Host "=== 平台差异导致的锁文件变更（供验收记录）==="
           Write-Host $diff
-          if ($diff -notmatch 'flutter_inappwebview_linux') {
-            throw "锁文件变更中未找到 flutter_inappwebview_linux，需人工复核。"
-          }
+          # 上游锁文件的内容会随版本变化，不硬编码具体包名；只要按当前平台
+          # 重解析后的锁能通过 --enforce-lockfile，就接受并记录差异。
           flutter pub get --enforce-lockfile
+          if ($LASTEXITCODE -ne 0) { throw "锁文件自洽校验失败。" }
 
       - name: 构建 Windows ARM64 便携包与安装器
         shell: pwsh

@@ -2,7 +2,11 @@ name: 自动发布 Windows ARM64
 
 on:
   schedule:
-    - cron: '17 */6 * * *'
+    # fork 里的 schedule 会被 GitHub 默认停用；改动 cron 的提交会让调度重新挂上，
+    # 这是官方文档给出的重新激活方式（"a commit that changes the cron reactivates it"）。
+    - cron: '19 */6 * * *'
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       upstream_ref:
@@ -97,9 +101,15 @@ jobs:
           git checkout -B "$BRANCH" origin/main
           git rm -r -f . >/dev/null
           curl -fsSL "https://github.com/$UPSTREAM/archive/$SHA.tar.gz" | tar xz --strip-components=1 -C .
+          # GITHUB_TOKEN 属于 GitHub App 安装令牌，缺少 `workflows` 权限，无法创建
+          # 或更新 .github/workflows/ 下的任何文件，直接 push 会被远端拒绝
+          # （refusing to allow a GitHub App to create or update workflow ...）。
+          # 所以派生分支一律沿用 main 上的工作流文件，上游 tarball 自带的 workflows 丢弃。
+          rm -rf .github/workflows
+          git checkout origin/main -- .github/workflows
           mkdir -p .github/arm64
           cp "$RUNNER_TEMP/arm64-assets/"* .github/arm64/
-          python3 .github/arm64/apply_arm64_patch.py --root . --workflow-template .github/arm64/build_windows_arm64.template.yml
+          python3 .github/arm64/apply_arm64_patch.py --root .
           git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "build(windows-arm64): AI 自动应用 ARM64 补丁 ($TAG)"
           git push -f origin "$BRANCH"
