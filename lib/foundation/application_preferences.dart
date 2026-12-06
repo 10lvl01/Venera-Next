@@ -7,7 +7,12 @@ abstract final class AppPreferences {
     'system',
     AppLanguage.preferenceIds,
   );
-  static const checkUpdateOnStart = BoolPreference('checkUpdateOnStart', false);
+  // The former checkUpdateOnStart defaulted to off. The new policy always
+  // checks on launch; this setting controls only the device's daily reminder.
+  static const notifyUpdateOnStart = BoolPreference(
+    'notifyUpdateOnStart',
+    true,
+  );
   // The editor range is not a storage limit: older settings may retain history
   // longer. 100 million days fit DateTime/Duration without integer overflow.
   static const historyRetentionDays = RoundedIntPreference(
@@ -38,7 +43,7 @@ abstract final class AppPreferences {
   );
   static final all = List<Preference<Object>>.unmodifiable([
     language,
-    checkUpdateOnStart,
+    notifyUpdateOnStart,
     historyRetentionDays,
     cacheSize,
     authorizationRequired,
@@ -98,6 +103,20 @@ abstract final class AppearancePreferences {
     'cyan',
   ]);
   static const all = <Preference<Object>>[themeMode, color];
+}
+
+abstract final class HomePreferences {
+  static const moduleOrder = StringListPreference('homeModuleOrder');
+  static const hiddenModules = StringListPreference('hiddenHomeModules');
+  static const showLayoutShortcut = BoolPreference(
+    'showHomeLayoutShortcut',
+    true,
+  );
+  static const all = <Preference<Object>>[
+    moduleOrder,
+    hiddenModules,
+    showLayoutShortcut,
+  ];
 }
 
 abstract final class DiscoveryPreferences {
@@ -274,6 +293,7 @@ Map<String, Object?> get applicationPreferenceDefaults => {
     ...AppPreferences.all,
     ...NetworkPreferences.all,
     ...AppearancePreferences.all,
+    ...HomePreferences.all,
     ...DiscoveryPreferences.all,
     ...KeywordPreferences.all,
     ...KeywordPreferences.ruleOptions,
