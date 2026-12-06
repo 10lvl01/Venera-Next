@@ -153,27 +153,10 @@ class _SearchResultPageState extends State<SearchResultPage> {
     return ComicList(
       key: Key(text + options.toString() + sourceKey),
       errorLeading: AppSearchBar(controller: controller, action: buildAction()),
-      buildFavoriteSelectionLeading: (selectComics) => SliverSearchBar(
+      leadingSliver: SliverSearchBar(
         controller: controller,
         onChanged: onChanged,
-        action: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            buildAction(),
-            IconButton(
-              tooltip: 'Select comics'.tl,
-              icon: const Icon(Icons.checklist),
-              onPressed: selectComics == null
-                  ? null
-                  : () {
-                      controller.currentText = controller.text;
-                      suggestionsController.remove();
-                      FocusManager.instance.primaryFocus?.unfocus();
-                      selectComics();
-                    },
-            ),
-          ],
-        ),
+        action: buildAction(),
       ),
       loadPage: source!.searchPageData!.loadPage == null
           ? null

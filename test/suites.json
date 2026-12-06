@@ -212,7 +212,6 @@
         "test/foundation/keyword_filter_test.dart",
         "test/foundation/reader_gesture_settings_test.dart",
         "test/foundation/reader_mode_settings_test.dart",
-        "test/foundation/reader_menu_lock_preferences_test.dart",
         "test/foundation/reader_settings_snapshot_test.dart",
         "test/foundation/res_failure_test.dart",
         "test/foundation/startup_update_check_test.dart",
@@ -340,13 +339,6 @@
       "entry": "python .github/scripts/run_android_jvm_tests.py (Linux / Java 17 / Kotlin 2.1.0)",
       "ci": ".github/workflows/analyze.yml / android-jvm",
       "jvm_groups": [
-        {
-          "test": "test/native/saf_directory_index_cache_test.kt",
-          "sources": [
-            "packages/venera_saf/android/src/main/kotlin/com/cyrilpeng/venera_saf/SafDirectoryIndexCache.kt"
-          ],
-          "main": "com.cyrilpeng.venera_saf.Saf_directory_index_cache_testKt"
-        },
         {
           "test": "test/native/download_session_state_test.kt",
           "sources": [

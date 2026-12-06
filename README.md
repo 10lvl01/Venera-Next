@@ -11,7 +11,6 @@
   ![License](https://img.shields.io/badge/License-GPL--3.0-10B981?style=flat-square)
   <br>
   [![Downloads](https://img.shields.io/github/downloads/CyrilPeng/venera-next/total?style=flat-square&color=2ea44f&logo=github)](https://tooomm.github.io/github-release-stats/?user=CyrilPeng&repo=venera-next)
-  [![Ko-fi 赞助项目](https://img.shields.io/badge/Ko--fi-赞助项目-FF5E5B?style=flat-square&logo=kofi&logoColor=white)](https://ko-fi.com/cyrilpeng)
   [![爱发电](https://img.shields.io/badge/爱发电-赞助项目-ff69b4?style=flat-square&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0xMiAyMS4zNWwtMS40NS0xLjMyQzUuNCAxNS4zNiAyIDEyLjI4IDIgOC41IDIgNS40MiA0LjQyIDMgNy41IDNjMS43NCAwIDMuNDEuODEgNC41IDIuMDlDMTMuMDkgMy44MSAxNC43NiAzIDE2LjUgMyAxOS41OCAzIDIyIDUuNDIgMjIgOC41YzAgMy43OC0zLjQgNi44Ni04LjU1IDExLjU0TDEyIDIxLjM1eiIvPjwvc3ZnPg==)](https://ifdian.net/a/cyril/plan)
 
   <a href="https://trendshift.io/repositories/140830?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-140830" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/140830" alt="VeneraNext 的 Trendshift 项目徽章" width="250" height="55" /></a>
@@ -241,7 +240,7 @@ Linux 安装包基于 Ubuntu 22.04 构建，要求 glibc 2.35 或更新版本。
 - **预加载**：在“设置 → 阅读器”调整预加载图片数量，提前准备后面的图片，减少翻页等待；多加载一些也会占用更多流量和内存。
 - **继续阅读**：进度记录章节与页码，瀑布流记录实际正在读的章节；详情页的正序/倒序只影响章节列表显示。
 - **独立阅读设置**：可以为当前设备或某本漫画启用独立设置，不必每次重新调整。
-- 阅读工具栏可锁定菜单，点击小锁可解锁。小锁支持长按拖动、四边吸附、横竖屏位置记忆和闲置淡化，阅读器设置提供快捷定位。锁定期间仍可翻页、滚动和缩放。详见[阅读菜单锁](doc/user/reader_menu_lock.zh.md)。纵向连续与瀑布流支持按本书手动裁剪左右白边，关闭可恢复完整显示，详见[左右边距与裁剪说明](doc/user/reader_width.zh.md)。
+- 阅读工具栏可锁定菜单，点击屏幕边缘的小锁可解锁。锁定期间仍可翻页、滚动和缩放。纵向连续与瀑布流支持按本书手动裁剪左右白边，关闭可恢复完整显示。详见[左右边距与裁剪说明](doc/user/reader_width.zh.md)。
 
 | 拆分前的跨页 | 拆分后上下排列 |
 |---|---|
@@ -400,7 +399,6 @@ Linux 安装包基于 Ubuntu 22.04 构建，要求 glibc 2.35 或更新版本。
 <a id="赞助"></a>
 ## 11. 赞助
 
-[![Ko-fi 赞助项目](https://img.shields.io/badge/Ko--fi-赞助项目-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/cyrilpeng)
 [![爱发电赞助项目](https://img.shields.io/badge/爱发电-赞助项目-ff69b4?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0xMiAyMS4zNWwtMS40NS0xLjMyQzUuNCAxNS4zNiAyIDEyLjI4IDIgOC41IDIgNS40MiA0LjQyIDMgNy41IDNjMS43NCAwIDMuNDEuODEgNC41IDIuMDlDMTMuMDkgMy44MSAxNC43NiAzIDE2LjUgMyAxOS41OCAzIDIyIDUuNDIgMjIgOC41YzAgMy43OC0zLjQgNi44Ni04LjU1IDExLjU0TDEyIDIxLjM1eiIvPjwvc3ZnPg==)](https://ifdian.net/a/cyril)
 
 VeneraNext 免费开源，靠自愿赞助维持更新。

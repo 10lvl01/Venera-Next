@@ -1,7 +1,6 @@
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:venera_next/features/sync/comic_archive_batch.dart';
-import 'package:venera_next/features/sync/comic_archive_diagnostics.dart';
 import 'package:venera_next/foundation/app.dart';
 import 'package:venera_next/foundation/log_redaction.dart';
 import 'package:venera_next/foundation/persistence_failure.dart';
@@ -136,20 +135,9 @@ class WebDavComicBackupOps implements ComicBackupWebDavOps {
 
   Future<T> _request<T>(
     BackupConfig config,
-    Future<T> Function(Client client) action, {
-    ComicArchiveListingDiagnostics? diagnostics,
-  }) async {
-    late Client client;
-    try {
-      client = _createClient(config);
-      if (diagnostics != null) {
-        diagnostics.clientReady();
-        client.c.interceptors.add(diagnostics);
-      }
-    } catch (_) {
-      diagnostics?.finish(success: false);
-      rethrow;
-    }
+    Future<T> Function(Client client) action,
+  ) async {
+    final client = _createClient(config);
     Object? cause;
     StackTrace? stack;
     try {
@@ -161,14 +149,7 @@ class WebDavComicBackupOps implements ComicBackupWebDavOps {
     } finally {
       // A failed SDK Future can precede native completion. Keep files borrowed
       // by this operation until its own client has actually finished releasing.
-      diagnostics?.beginCleanup();
-      try {
-        await closeWebDavClient(client, cause: cause, stackTrace: stack);
-      } catch (_) {
-        diagnostics?.finish(success: false);
-        rethrow;
-      }
-      diagnostics?.finish(success: cause == null);
+      await closeWebDavClient(client, cause: cause, stackTrace: stack);
     }
   }
 
@@ -178,25 +159,20 @@ class WebDavComicBackupOps implements ComicBackupWebDavOps {
   });
 
   @override
-  Future<List<BackupFile>> list(BackupConfig config) {
-    final diagnostics = ComicArchiveListingDiagnostics();
-    return _request(config, (client) async {
-      final entries = await client.readDir(config.remotePath);
-      diagnostics.directoryReady();
-      final files = entries
-          .where((entry) => entry.isDir != true && entry.name != null)
-          .map(
-            (entry) => BackupFile(
-              name: entry.name!,
-              size: entry.size ?? 0,
-              modified: entry.mTime ?? DateTime.fromMillisecondsSinceEpoch(0),
-            ),
-          )
-          .toList();
-      diagnostics.mappingReady(files.length);
-      return files;
-    }, diagnostics: diagnostics);
-  }
+  Future<List<BackupFile>> list(BackupConfig config) =>
+      _request(config, (client) async {
+        final entries = await client.readDir(config.remotePath);
+        return entries
+            .where((entry) => entry.isDir != true && entry.name != null)
+            .map(
+              (entry) => BackupFile(
+                name: entry.name!,
+                size: entry.size ?? 0,
+                modified: entry.mTime ?? DateTime.fromMillisecondsSinceEpoch(0),
+              ),
+            )
+            .toList();
+      });
 
   @override
   Future<bool> exists(BackupConfig config, String remotePath) =>

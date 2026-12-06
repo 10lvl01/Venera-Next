@@ -11,7 +11,6 @@
   ![License](https://img.shields.io/badge/License-GPL--3.0-10B981?style=flat-square)
   <br>
   [![Downloads](https://img.shields.io/github/downloads/CyrilPeng/venera-next/total?style=flat-square&color=2ea44f&logo=github)](https://tooomm.github.io/github-release-stats/?user=CyrilPeng&repo=venera-next)
-  [![Sponsor VeneraNext on Ko-fi](https://img.shields.io/badge/Ko--fi-Sponsor-FF5E5B?style=flat-square&logo=kofi&logoColor=white)](https://ko-fi.com/cyrilpeng)
   [![Afdian](https://img.shields.io/badge/Afdian-Sponsor-ff69b4?style=flat-square)](https://ifdian.net/a/cyril/plan)
 
   <a href="https://trendshift.io/repositories/140830?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-140830" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/140830" alt="VeneraNext repository badge on Trendshift" width="250" height="55" /></a>
@@ -243,7 +242,7 @@ Download `VeneraNext-xxx.dmg` from the [latest stable release](https://github.co
 - **Preloading:** adjust the image preload count in Settings → Reading to prepare upcoming images and reduce waits. Loading more images also uses more data and memory.
 - **Resume:** progress stores the chapter and page, and Waterfall records the chapter you are actually reading. Ascending/descending on the details page only changes the list display.
 - **Separate reader settings:** enable device-specific or per-comic settings so you do not have to readjust them each time.
-- Lock the reader menu from its toolbar and tap the small lock to unlock. Hold and drag the lock to snap it to any edge; portrait and landscape positions are remembered separately, and its background fades when idle. Reader settings offer quick placement. Page turns, scrolling, and zoom remain available. See [reader menu lock](doc/user/reader_menu_lock.en.md). In vertical Continuous and Waterfall, set the left and right crop for each comic, or turn cropping off to restore the full page. See [side margins and cropping](doc/user/reader_width.en.md).
+- Lock the reader menu from its toolbar and unlock it with the small lock at the edge. Page turns, scrolling, and zoom are available while the menu is locked. In vertical Continuous and Waterfall, set the left and right crop for each comic. Turn cropping off to restore the full page. See [side margins and cropping](doc/user/reader_width.en.md).
 
 | Spread before splitting | Pages stacked after splitting |
 |---|---|
@@ -401,7 +400,6 @@ Network reading uses extensions compatible with the JavaScript API. Users are re
 <a id="sponsors"></a>
 ## 11. Sponsors
 
-[![Sponsor VeneraNext on Ko-fi](https://img.shields.io/badge/Ko--fi-Sponsor-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/cyrilpeng)
 [![Sponsor VeneraNext on Afdian](https://img.shields.io/badge/Afdian-Sponsor-ff69b4?style=for-the-badge)](https://ifdian.net/a/cyril)
 
 VeneraNext is free and open source, and voluntary donations support ongoing maintenance.
