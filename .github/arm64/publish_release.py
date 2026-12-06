@@ -41,6 +41,43 @@ def remote_assets(repo: str, tag: str) -> dict[str, dict]:
     return {item["name"]: item for item in items}
 
 
+def collect_assets(args) -> list[Path]:
+    """Collect ARM64 assets from explicit paths and/or scanned directories.
+
+    Scanning happens inside Python on purpose: shell arrays fed by `find`
+    process substitution silently came back empty in CI, which made the
+    release step fail with "the following arguments are required: --asset".
+    """
+    found: list[Path] = []
+    for raw in args.asset:
+        p = Path(raw).resolve()
+        if not p.is_file():
+            raise SystemExit(f"asset missing: {p}")
+        found.append(p)
+    for raw in args.asset_dir:
+        root = Path(raw).resolve()
+        if not root.is_dir():
+            raise SystemExit(f"asset dir missing: {root}")
+        for p in sorted(root.rglob("*")):
+            if p.is_file() and (
+                p.name.endswith("-windows-arm64.zip")
+                or p.name.endswith("-windows-arm64-installer.exe")
+            ):
+                found.append(p.resolve())
+
+    by_name: dict[str, Path] = {}
+    for p in found:
+        by_name.setdefault(p.name, p)
+    zips = [n for n in by_name if n.endswith("-windows-arm64.zip")]
+    installers = [n for n in by_name if n.endswith("-windows-arm64-installer.exe")]
+    if len(zips) != 1:
+        raise SystemExit(f"expected exactly one portable zip asset, got {len(zips)}: {sorted(by_name)}")
+    if len(installers) != 1:
+        raise SystemExit(f"expected exactly one installer asset, got {len(installers)}: {sorted(by_name)}")
+    print(json.dumps({"assets": sorted(by_name)}, ensure_ascii=False))
+    return [by_name[n] for n in sorted(by_name)]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", default="10lvl01/Venera-Next")
@@ -48,19 +85,13 @@ def main() -> int:
     ap.add_argument("--title", required=True)
     ap.add_argument("--notes-file", required=True)
     ap.add_argument("--target", default="build/windows-arm64")
-    ap.add_argument("--asset", action="append", required=True, help="local asset path")
+    ap.add_argument("--asset", action="append", default=[], help="local asset path")
+    ap.add_argument("--asset-dir", action="append", default=[], help="directory scanned for ARM64 assets")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 
-    assets = [Path(p).resolve() for p in args.asset]
-    for path in assets:
-        if not path.is_file():
-            raise SystemExit(f"asset missing: {path}")
+    assets = collect_assets(args)
     names = [p.name for p in assets]
-    if not any(n.endswith("-windows-arm64.zip") for n in names):
-        raise SystemExit("missing portable zip asset")
-    if not any(n.endswith("-windows-arm64-installer.exe") for n in names):
-        raise SystemExit("missing installer asset")
     local = {p.name: {"size": p.stat().st_size, "sha256": sha256(p)} for p in assets}
 
     rc, _, _ = gh(["api", f"repos/{args.repo}/releases/tags/{args.tag}", "--jq", ".tag_name"])

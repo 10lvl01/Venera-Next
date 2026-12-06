@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 from pathlib import Path
 
 DEFAULT_CHANGES = [
@@ -29,9 +30,26 @@ def main() -> int:
     ap.add_argument("--run-id", default="")
     ap.add_argument("--changes-file", default="")
     ap.add_argument("--asset", action="append", default=[], help="name:sha256:size")
+    ap.add_argument("--asset-dir", action="append", default=[], help="directory scanned for ARM64 assets")
     ap.add_argument("--device-verified", default="", help="user-provided ARM64 device feedback")
     ap.add_argument("--output", default="")
     args = ap.parse_args()
+
+    asset_entries = list(args.asset)
+    for raw in args.asset_dir:
+        root = Path(raw)
+        if not root.is_dir():
+            raise SystemExit(f"asset dir missing: {root}")
+        for path in sorted(root.rglob("*")):
+            if not path.is_file():
+                continue
+            if not (
+                path.name.endswith("-windows-arm64.zip")
+                or path.name.endswith("-windows-arm64-installer.exe")
+            ):
+                continue
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            asset_entries.append(f"{path.name}:{digest}:{path.stat().st_size}")
 
     changes = (
         [line.strip() for line in Path(args.changes_file).read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -79,7 +97,7 @@ def main() -> int:
         "## 发布产物与校验",
         "",
     ]
-    for asset in args.asset:
+    for asset in asset_entries:
         parts = asset.split(":", 2)
         if len(parts) == 3:
             name, digest, size = parts

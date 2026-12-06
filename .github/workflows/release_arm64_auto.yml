@@ -166,29 +166,24 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ASSETS=()
-          while IFS= read -r f; do
-            name=$(basename "$f")
-            size=$(stat -c%s "$f")
-            sha=$(sha256sum "$f" | cut -d' ' -f1)
-            ASSETS+=(--asset "$name:$sha:$size")
-          done < <(find artifacts -type f \( -name '*-windows-arm64.zip' -o -name '*-windows-arm64-installer.exe' \))
+          # 产物列举交给 Python 扫描，避免 shell 数组 + find 进程替换在 runner 上
+          # 静默取到空数组（曾导致“创建 Release”报缺少 --asset）。
+          find artifacts -type f | sort
           python3 fork/.github/arm64/release_notes.py \
             --version "$VERSION" --tag "$TAG" --upstream-ref "$REF" --upstream-sha "$SHA" \
             --base-sha "$SHA" --head-sha "$HEAD_SHA" \
             --run-id "$RUN_ID" --run-url "$(cat "$RUNNER_TEMP/run-url.txt")" \
-            "${ASSETS[@]}" --output notes.md
+            --asset-dir artifacts --output notes.md
+          cat notes.md
 
       - name: 创建 Release（幂等）
         shell: bash
         run: |
           set -euo pipefail
-          ASSETS=()
-          while IFS= read -r f; do ASSETS+=("$f"); done < <(find artifacts -type f \( -name '*-windows-arm64.zip' -o -name '*-windows-arm64-installer.exe' \))
           python3 fork/.github/arm64/publish_release.py \
             --repo "$REPO" --tag "$TAG" \
             --title "VeneraNext $VERSION Windows ARM64（由 AI 修改）" \
-            --notes-file notes.md --target "$HEAD_SHA" "${ASSETS[@]}"
+            --notes-file notes.md --target "$HEAD_SHA" --asset-dir artifacts
 
       - name: 失败提示
         if: failure()
