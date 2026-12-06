@@ -4,7 +4,7 @@ on:
   schedule:
     # fork 里的 schedule 会被 GitHub 默认停用；改动 cron 的提交会让调度重新挂上，
     # 这是官方文档给出的重新激活方式（"a commit that changes the cron reactivates it"）。
-    - cron: '*/15 * * * *'
+    - cron: '*/10 * * * *'
   push:
     branches: [main]
   workflow_dispatch:
