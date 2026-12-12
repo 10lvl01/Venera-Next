@@ -33,10 +33,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:venera_next/app_runtime/app_runtime.dart';
 import 'package:venera_next/app_shell/app_shell.dart';
+import 'package:venera_next/app_shell/application_update_completion.dart';
 import 'package:venera_next/app_shell/startup_failure.dart';
 import 'package:venera_next/foundation/log.dart';
 import 'package:venera_next/foundation/file_interaction.dart';
 import 'components/gesture.dart';
+import 'components/system_bar_insets.dart';
 import 'components/tv_navigation.dart';
 import 'components/js_ui.dart';
 import 'components/message.dart';
@@ -176,6 +178,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   ApplicationMount? _mount;
   late final _followUpdates = createFollowUpdatesRuntime(_dataSync);
   late final _backgroundSync = BackgroundSync.platform(_dataSync);
+  late final _updateCompletion = ApplicationUpdateCompletionPrompt(
+    completion: widget.host.updateCompletion,
+    isActive: () => mounted && !widget.host.isClosing,
+  );
   late final _startupUpdates = createStartupUpdateCheck(
     sources: widget.host.sourceUpdates,
     checkApplication: (scope) async {
@@ -188,9 +194,24 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         service: widget.host.applicationUpdates,
         parent: scope,
         isActive: () => mounted && !widget.host.isClosing,
+        shouldShowAutomatically: () =>
+            !widget.host.updateCompletion.suppressesAutomaticReminder,
       ).check(silent: true, delay: const Duration(seconds: 2));
     },
   );
+
+  void _cancelStartupUpdates() {
+    _startupUpdates.cancel();
+    _updateCompletion.cancel();
+  }
+
+  Future<void> _closeStartupUpdates() {
+    _cancelStartupUpdates();
+    return Future.wait<void>([
+      _startupUpdates.closeAndWait(),
+      _updateCompletion.closeAndWait(),
+    ]).then((_) {});
+  }
 
   @override
   void initState() {
@@ -199,12 +220,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     _mount = widget.host.attach(
       stop: () {
         _backgroundSync.stop();
-        _startupUpdates.cancel();
+        _cancelStartupUpdates();
       },
       close: () => closeApplicationMountBindings(
         followUpdates: _followUpdates,
         interactive: _interactiveBindings,
-        closeStartupUpdates: _startupUpdates.closeAndWait,
+        closeStartupUpdates: _closeStartupUpdates,
       ),
     );
     mountWebDavLibrary(_library);
@@ -214,6 +235,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         _interactiveBindings.start();
         _backgroundSync.start();
         _followUpdates.start();
+        _updateCompletion.start();
         unawaited(
           _startupUpdates.start().catchError((Object error, StackTrace stack) {
             Log.error('Startup update check', error, stack);
@@ -448,11 +470,14 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     ).read(AppPreferences.authorizationRequired)) {
       home = AuthPage(
         onSuccessfulAuth: () {
-          appNavigation.rootContext.toReplacement(() => const MainPage());
+          appNavigation.rootContext.toReplacement(
+            () =>
+                MainPage(additionalObservers: [_updateCompletion.mainObserver]),
+          );
         },
       );
     } else {
-      home = const MainPage();
+      home = MainPage(additionalObservers: [_updateCompletion.mainObserver]);
     }
     return DynamicColorBuilder(
       builder: (light, dark) {
@@ -473,6 +498,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           debugShowCheckedModeBanner: false,
           theme: getTheme(primary, secondary, tertiary, Brightness.light),
           navigatorKey: appNavigation.rootNavigatorKey,
+          navigatorObservers: [_updateCompletion.rootObserver],
           darkTheme: getTheme(primary, secondary, tertiary, Brightness.dark),
           themeMode: switch (GlobalPreferenceStore(
             appdata.settings,
@@ -500,22 +526,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               );
             };
             if (widget != null) {
-              /// 如果无法检测到状态栏高度设定指定高度
-              /// https://github.com/flutter/flutter/issues/161086
-              var isPaddingCheckError =
-                  MediaQuery.of(context).viewPadding.top <= 0 ||
-                  MediaQuery.of(context).viewPadding.top > 200;
-
-              if (isPaddingCheckError &&
-                  Platform.isAndroid &&
-                  !AppProfile.current.isTv) {
-                widget = MediaQuery(
-                  data: MediaQuery.of(context).copyWith(
-                    viewPadding: const EdgeInsets.only(top: 15, bottom: 15),
-                    padding: const EdgeInsets.only(top: 15, bottom: 15),
-                  ),
-                  child: widget,
-                );
+              if (Platform.isAndroid && !AppProfile.current.isTv) {
+                final media = MediaQuery.of(context);
+                final restored = restoreAndroidStatusBarInsets(media);
+                if (!identical(restored, media)) {
+                  widget = MediaQuery(data: restored, child: widget);
+                }
               }
 
               widget = FavoritesScope(
@@ -550,8 +566,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                             ),
                         prepareWebDavLibrary: _library.source.prepareForExit,
                         prepareImages: prepareImageLoadingForExit,
-                        cancelStartupUpdates: _startupUpdates.cancel,
-                        closeStartupUpdates: _startupUpdates.closeAndWait,
+                        cancelStartupUpdates: _cancelStartupUpdates,
+                        closeStartupUpdates: _closeStartupUpdates,
                         child: widget,
                       ),
                     ),

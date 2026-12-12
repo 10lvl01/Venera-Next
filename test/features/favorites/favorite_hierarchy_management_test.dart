@@ -394,7 +394,7 @@ void main() {
     final rootList = tester.widget<ReorderableListView>(
       find.byType(ReorderableListView),
     );
-    rootList.onReorder(0, roots.length);
+    rootList.onReorder?.call(0, roots.length);
     await tester.pump();
     tester
         .widget<FavoriteFolderSelect>(find.byType(FavoriteFolderSelect))

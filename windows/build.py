@@ -152,8 +152,10 @@ def main(arch="x64"):
     validate_icon_resources()
     clean_windows_runner_build(arch)
     command = ["flutter", "build", "windows"]
-    if arch == "arm64":
-        command += ["--target-platform", "windows-arm64"]
+    # Flutter selects the Windows target from the host ABI; there is no
+    # --target-platform flag for `flutter build windows`. On an ARM64 host this
+    # produces the ARM64 runner, which is exactly what the arm64 package flow
+    # needs. Cross-compiling from x64 is not supported by Flutter.
     run(command)
     create_portable_zip(version, arch)
     build_installer(version, arch)
