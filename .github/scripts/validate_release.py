@@ -37,24 +37,30 @@ def extract_release_notes(tag: str) -> str:
     return body
 
 
-def include_installation_guide_links(notes: str, tag: str) -> str:
+def validate_installation_guides() -> None:
     try:
         policy = json.loads(read_text(".github/harmonyos-next.json"))
     except FileNotFoundError:
-        return notes
-    if policy.get("guide_delivery") != "repository":
-        return notes
-    if policy.get("distribution") == "independent_beta":
-        return notes + ("\n\n鸿蒙继续通过独立 Actions 工作流提供未签名 Beta 测试包："
-                        "[HarmonyOS Beta](https://github.com/CyrilPeng/Venera-Next/actions/workflows/harmonyos-release.yml)。"
-                        "本次正式版不包含 HAP，鸿蒙设备验收仍待完成。")
-    links = []
-    for language, label in (("zh", "简体中文"), ("en", "English")):
+        return
+    if (policy.get("guide_delivery") != "repository"
+            or policy.get("distribution") == "independent_beta"):
+        return
+    for language in ("zh", "en"):
         path = f"doc/distribution/harmonyos-reader.{language}.md"
         if not read_text(path).strip():
             fail(f"Installation guide is empty: {path}")
-        links.append(f"[{label}](https://github.com/CyrilPeng/Venera-Next/blob/{tag}/{path})")
-    return notes + "\n\n鸿蒙安装指南 / HarmonyOS installation: " + " · ".join(links)
+
+
+def validate_source_api_docs() -> None:
+    pending = re.compile(
+        r"(?:待|未)发布|\bunreleased\b|commit\s*测试包|\bcommit (?:test )?build\b", re.I
+    )
+    for name in ("comic_source", "js"):
+        for lang in ("zh", "en"):
+            path = f"doc/api/{name}.{lang}.md"
+            for number, line in enumerate(read_text(path).splitlines(), 1):
+                if pending.search(line):
+                    fail(f"{path}:{number}: review pending API wording before release: {line.strip()}")
 
 
 def validate_pubspec_version(tag: str) -> None:
@@ -142,10 +148,12 @@ def main() -> None:
     validate_pubspec_version(tag)
     validate_flutter_rust_bridge_lock()
     validate_windows_installer_metadata()
+    if not args.build_only and "-rc." not in tag:
+        validate_source_api_docs()
     notes = extract_release_notes(tag)
 
     if args.write_notes:
-        notes = include_installation_guide_links(notes, tag)
+        validate_installation_guides()
         Path(args.write_notes).write_text(notes + "\n", encoding="utf-8")
 
     kind = "Build" if args.build_only else "Release"
